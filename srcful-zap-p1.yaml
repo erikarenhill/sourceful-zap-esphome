@@ -1,0 +1,178 @@
+substitutions:
+  name: srcful-zap-p1
+  friendly_name: Srcful ZAP P1
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  on_boot:
+    priority: 800
+    then:
+      - output.turn_on: p1_output_dtr
+      - light.turn_off: p1_activity_led
+
+esp32:
+  board: esp32-c3-devkitm-1
+  variant: esp32c3
+  framework:
+    type: arduino
+
+logger:
+  baud_rate: 0
+  level: DEBUG
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret WIFI_SSID
+  password: !secret WIFI_PASS
+  ap:
+    ssid: "${friendly_name} Fallback"
+    password: !secret WIFI_FALLBACK_PASS
+
+captive_portal:
+
+web_server:
+  port: 80
+  version: 3
+  ota: false
+
+status_led:
+  pin:
+    number: GPIO3
+    inverted: true
+
+uart:
+  - id: p1_uart
+    tx_pin:
+      number: GPIO10
+    rx_pin:
+      number: GPIO20
+      inverted: true
+    baud_rate: 115200
+    data_bits: 8
+    parity: NONE
+    stop_bits: 1
+    rx_buffer_size: 2048
+
+output:
+  - platform: gpio
+    id: p1_output_dtr
+    pin: GPIO1
+  - platform: gpio
+    id: p1_activity_led_output
+    pin: GPIO0
+
+light:
+  - platform: binary
+    id: p1_activity_led
+    name: P1 Activity LED
+    output: p1_activity_led_output
+    internal: true
+
+dsmr:
+  id: p1_dsmr
+  uart_id: p1_uart
+  max_telegram_length: 2048
+  receive_timeout: 500ms
+
+sensor:
+  - platform: dsmr
+    energy_delivered_lux:
+      name: Energy Consumed
+    energy_returned_lux:
+      name: Energy Produced
+    total_imported_energy:
+      name: Reactive Energy Imported
+    total_exported_energy:
+      name: Reactive Energy Exported
+    power_delivered:
+      name: Power Consumed
+    power_returned:
+      name: Power Produced
+    reactive_power_delivered:
+      name: Reactive Power Imported
+    reactive_power_returned:
+      name: Reactive Power Exported
+    voltage_l1:
+      name: Voltage L1
+    voltage_l2:
+      name: Voltage L2
+    voltage_l3:
+      name: Voltage L3
+    current_l1:
+      name: Current L1
+    current_l2:
+      name: Current L2
+    current_l3:
+      name: Current L3
+    power_delivered_l1:
+      name: Power Consumed L1
+    power_delivered_l2:
+      name: Power Consumed L2
+    power_delivered_l3:
+      name: Power Consumed L3
+    power_returned_l1:
+      name: Power Produced L1
+    power_returned_l2:
+      name: Power Produced L2
+    power_returned_l3:
+      name: Power Produced L3
+    reactive_power_delivered_l1:
+      name: Reactive Power Imported L1
+    reactive_power_delivered_l2:
+      name: Reactive Power Imported L2
+    reactive_power_delivered_l3:
+      name: Reactive Power Imported L3
+    reactive_power_returned_l1:
+      name: Reactive Power Exported L1
+    reactive_power_returned_l2:
+      name: Reactive Power Exported L2
+    reactive_power_returned_l3:
+      name: Reactive Power Exported L3
+
+text_sensor:
+  - platform: dsmr
+    identification:
+      name: Meter Identification
+    p1_version:
+      name: DSMR Version
+    timestamp:
+      name: Telegram Timestamp
+    equipment_id:
+      name: Electric Meter Equipment ID
+    gas_equipment_id:
+      name: Gas Meter Equipment ID
+    telegram:
+      id: raw_dsmr_telegram
+      internal: true
+      on_value:
+        then:
+          - light.turn_on: p1_activity_led
+          - lambda: |-
+              ESP_LOGD("dsmr", "telegram: %s", x.c_str());
+          - delay: 150ms
+          - light.turn_off: p1_activity_led
+
+binary_sensor:
+  - platform: gpio
+    name: Button
+    entity_category: diagnostic
+    pin:
+      number: GPIO9
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on: 20ms
+      - delayed_off: 20ms
+
+button:
+  - platform: restart
+    name: Restart
+  - platform: safe_mode
+    name: Restart In Safe Mode
